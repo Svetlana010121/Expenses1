@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>💰 Учёт расходов</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        }
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 700px;
+            margin: 0 auto;
+        }
+        /* Карточки */
+        .card {
+            background: white;
+            border-radius: 28px;
+            padding: 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+        }
+        .total-card {
+            text-align: center;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+        .total-amount {
+            font-size: 52px;
+            font-weight: 800;
+            margin: 8px 0;
+        }
+        .total-label {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        /* Фильтры периодов */
+        .period-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .period-btn {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 40px;
+            background: #f0f0f0;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .period-btn.active {
+            background: #667eea;
+            color: white;
+        }
+        /* Категории */
+        .category-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin: 15px 0;
+        }
+        .cat-btn {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 40px;
+            background: #f0f0f0;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .cat-btn.selected {
+            background: #667eea;
+            color: white;
+        }
+        .input-group {
+            margin-bottom: 12px;
+        }
+        input, select {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid #e0e0e0;
+            border-radius: 24px;
+            font-size: 16px;
+        }
+        .add-btn {
+            width: 100%;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 40px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        /* Список расходов */
+        .expense-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+        }
+        .expense-cat {
+            font-size: 11px;
+            color: #667eea;
+            background: #e8eaff;
+            padding: 2px 8px;
+            border-radius: 20px;
+            display: inline-block;
+        }
+        .expense-info {
+            flex: 1;
+        }
+        .expense-name {
+            font-weight: 600;
+        }
+        .expense-date {
+            font-size: 11px;
+            color: #999;
+        }
+        .expense-price {
+            font-weight: 700;
+            color: #667eea;
+        }
+        .delete-item {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            color: #ccc;
+            padding: 0 8px;
+        }
+        /* Сводка по категориям */
+        .stats-row {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-top: 16px;
+        }
+        .stats-col {
+            flex: 1;
+            min-width: 150px;
+        }
+        canvas {
+            max-height: 200px;
+            margin: 0 auto;
+        }
+        .category-summary {
+            font-size: 13px;
+        }
+        .category-summary div {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+        }
+        .clear-btn {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 40px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        @media (max-width: 550px) {
+            .stats-row { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <!-- Общая сумма -->
+    <div class="card total-card">
+        <div class="total-label">💰 РАСХОДЫ ЗА ПЕРИОД</div>
+        <div class="total-amount" id="totalAmount">0 ₽</div>
+    </div>
+
+    <!-- Фильтр по времени -->
+    <div class="card">
+        <div class="period-buttons">
+            <button class="period-btn" data-period="day">📆 День</button>
+            <button class="period-btn" data-period="week">📅 Неделя</button>
+            <button class="period-btn" data-period="month">🗓️ Месяц</button>
+            <button class="period-btn active" data-period="all">📂 Всё время</button>
+        </div>
+    </div>
+
+    <!-- Форма добавления -->
+    <div class="card">
+        <div class="input-group">
+            <input type="text" id="expenseName" placeholder="Что купили? (например: Молоко)">
+        </div>
+        <div class="input-group">
+            <input type="number" id="expensePrice" placeholder="Сумма в ₽">
+        </div>
+        <div class="category-buttons" id="categoryButtons">
+            <button class="cat-btn" data-cat="Продукты">🛒 Продукты</button>
+            <button class="cat-btn" data-cat="Заправка/Авто">⛽ Заправка/Авто</button>
+            <button class="cat-btn" data-cat="Коммунальные">💡 Коммунальные</button>
+            <button class="cat-btn" data-cat="Аптека/Здоровье">💊 Аптека/Здоровье</button>
+            <button class="cat-btn" data-cat="Одежда/Обувь">👕 Одежда/Обувь</button>
+            <button class="cat-btn" data-cat="Товары для дома">🏠 Товары для дома</button>
+            <button class="cat-btn" data-cat="Долги">💰 Долги</button>
+            <button class="cat-btn" data-cat="Еда вне дома">🍔 Еда вне дома</button>
+            <button class="cat-btn" data-cat="Другое">📦 Другое</button>
+        </div>
+        <button class="add-btn" id="addBtn">➕ Добавить расход</button>
+    </div>
+
+    <!-- Статистика по категориям -->
+    <div class="card">
+        <h3 style="margin-bottom: 12px;">📊 Статистика по категориям</h3>
+        <div class="stats-row">
+            <div class="stats-col">
+                <canvas id="categoryChart" width="200" height="200"></canvas>
+            </div>
+            <div class="stats-col category-summary" id="categorySummary"></div>
+        </div>
+    </div>
+
+    <!-- Список расходов -->
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 12px;">
+            <h3>📋 История</h3>
+            <button class="clear-btn" id="clearAllBtn">🗑️ Очистить всё</button>
+        </div>
+        <div id="expenseList">✨ Загрузка...</div>
+    </div>
+</div>
+
+<script>
+    // --- Данные ---
+    let expenses = [];
+    let currentPeriod = "all";
+    let currentCategoryFilter = null;
+    let categoryChart = null;
+
+    // --- Загрузка / сохранение ---
+    function loadExpenses() {
+        const saved = localStorage.getItem('expenses_v3');
+        if (saved) {
+            expenses = JSON.parse(saved);
+        } else {
+            // Пример данных для демонстрации
+            expenses = [];
+        }
+        renderAll();
+    }
+
+    function saveExpenses() {
+        localStorage.setItem('expenses_v3', JSON.stringify(expenses));
+    }
+
+    // --- Фильтр по дате ---
+    function isInPeriod(date, period) {
+        const now = new Date();
+        const expenseDate = new Date(date);
+        
+        if (period === "day") {
+            return expenseDate.toDateString() === now.toDateString();
+        } else if (period === "week") {
+            const weekAgo = new Date(now);
+            weekAgo.setDate(now.getDate() - 7);
+            return expenseDate >= weekAgo;
+        } else if (period === "month") {
+            const monthAgo = new Date(now);
+            monthAgo.setMonth(now.getMonth() - 1);
+            return expenseDate >= monthAgo;
+        }
+        return true; // all
+    }
+
+    // --- Получить отфильтрованные расходы ---
+    function getFilteredExpenses() {
+        let filtered = expenses;
+        // По периоду
+        filtered = filtered.filter(exp => isInPeriod(exp.date, currentPeriod));
+        // По категории (если выбран фильтр категории в списке)
+        if (currentCategoryFilter && currentCategoryFilter !== "all") {
+            filtered = filtered.filter(exp => exp.category === currentCategoryFilter);
+        }
+        return filtered;
+    }
+
+    // --- Статистика по категориям (для выбранного периода) ---
+    function getCategoryStats() {
+        const filtered = getFilteredExpenses();
+        const stats = {};
+        for (const exp of filtered) {
+            const cat = exp.category || "Другое";
+            stats[cat] = (stats[cat] || 0) + exp.price;
+        }
+        return stats;
+    }
+
+    // --- Общая сумма за период ---
+    function getTotal() {
+        const filtered = getFilteredExpenses();
+        return filtered.reduce((sum, exp) => sum + exp.price, 0);
+    }
+
+    // --- Рендер списка расходов ---
+    function renderExpenseList() {
+        const container = document.getElementById('expenseList');
+        let filtered = getFilteredExpenses();
+        
+        if (filtered.length === 0) {
+            container.innerHTML = '<div style="text-align:center; padding: 40px; color: #999;">📭 Нет расходов за выбранный период</div>';
+            return;
+        }
+        
+        // Сортируем по дате (новые сверху)
+        filtered.sort((a,b) => new Date(b.date) - new Date(a.date));
+        
+        container.innerHTML = '';
+        for (const exp of filtered) {
+            const div = document.createElement('div');
+            div.className = 'expense-item';
+            div.innerHTML = `
+                <div class="expense-info">
+                    <div class="expense-name">${escapeHtml(exp.name)}</div>
+                    <div><span class="expense-cat">${escapeHtml(exp.category || 'Другое')}</span></div>
+                    <div class="expense-date">${formatDate(exp.date)}</div>
+                </div>
+                <div class="expense-price">${exp.price} ₽</div>
+                <button class="delete-item" data-id="${exp.id}">✕</button>
+            `;
+            container.appendChild(div);
+        }
+        
+        // Обработчики удаления
+        document.querySelectorAll('.delete-item').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const id = Number(btn.dataset.id);
+                deleteExpense(id);
+            });
+        });
+    }
+    
+    function formatDate(dateStr) {
+        const d = new Date(dateStr);
+        return d.toLocaleDateString('ru-RU') + ' ' + d.toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'});
+    }
+    
+    function deleteExpense(id) {
+        expenses = expenses.filter(exp => exp.id !== id);
+        saveExpenses();
+        renderAll();
+    }
+    
+    function clearAll() {
+        if (confirm('Удалить ВСЕ расходы?')) {
+            expenses = [];
+            saveExpenses();
+            renderAll();
+        }
+    }
+    
+    // --- Рендер графика и сводки по категориям ---
+    function renderCategoryStats() {
+        const stats = getCategoryStats();
+        const total = getTotal();
+        
+        // Сводка текстом
+        const summaryDiv = document.getElementById('categorySummary');
+        if (Object.keys(stats).length === 0) {
+            summaryDiv.innerHTML = '<div style="color:#999;">Нет данных</div>';
+        } else {
+            summaryDiv.innerHTML = '';
+            const sorted = Object.entries(stats).sort((a,b) => b[1] - a[1]);
+            for (const [cat, amount] of sorted) {
+                const percent = total > 0 ? ((amount / total) * 100).toFixed(1) : 0;
+                const div = document.createElement('div');
+                div.innerHTML = `<span>${cat}</span><span><b>${amount} ₽</b> (${percent}%)</span>`;
+                summaryDiv.appendChild(div);
+            }
+        }
+        
+        // График
+        if (categoryChart) categoryChart.destroy();
+        const ctx = document.getElementById('categoryChart').getContext('2d');
+        const labels = Object.keys(stats);
+        const data = Object.values(stats);
+        categoryChart = new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: data,
+                    backgroundColor: ['#667eea', '#48bb78', '#ed8936', '#e53e3e', '#9f7aea', '#38b2ac', '#ed64a6', '#fbbf24', '#a0aec0']
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { position: 'bottom', labels: { font: { size: 10 } } } }
+            }
+        });
+    }
+    
+    // --- Общий рендер ---
+    function renderAll() {
+        document.getElementById('totalAmount').innerHTML = getTotal() + ' ₽';
+        renderExpenseList();
+        renderCategoryStats();
+    }
+    
+    // --- Добавление расхода ---
+    function addExpense(name, price, category) {
+        if (!name || !name.trim()) { alert('Введите название'); return false; }
+        if (!price || price <= 0) { alert('Введите сумму > 0'); return false; }
+        
+        expenses.push({
+            id: Date.now(),
+            name: name.trim(),
+            price: Number(price),
+            category: category || "Другое",
+            date: new Date().toISOString()
+        });
+        saveExpenses();
+        renderAll();
+        return true;
+    }
+    
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+    
+    // --- Инициализация ---
+    let selectedCategory = "Продукты";
+    
+    document.querySelectorAll('.cat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const cat = btn.getAttribute('data-cat');
+            selectedCategory = cat;
+            // Визуально подсветить выбранную категорию
+            document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+        });
+    });
+    // По умолчанию выделить первую
+    document.querySelector('.cat-btn').classList.add('selected');
+    
+    // Периоды
+    document.querySelectorAll('.period-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentPeriod = btn.getAttribute('data-period');
+            renderAll();
+        });
+    });
+    
+    // Добавление
+    document.getElementById('addBtn').addEventListener('click', () => {
+        const name = document.getElementById('expenseName').value;
+        const price = document.getElementById('expensePrice').value;
+        if (addExpense(name, price, selectedCategory)) {
+            document.getElementById('expenseName').value = '';
+            document.getElementById('expensePrice').value = '';
+        }
+    });
+    
+    document.getElementById('clearAllBtn').addEventListener('click', clearAll);
+    
+    // Enter
+    document.getElementById('expensePrice').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') document.getElementById('addBtn').click();
+    });
+    
+    loadExpenses();
+</script>
+</body>
+</html>
